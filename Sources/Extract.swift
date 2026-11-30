@@ -273,8 +273,11 @@ enum Office {
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
         for f in others where f.pathExtension == "xml" {
             let n = f.lastPathComponent
-            let label: String? = n.hasPrefix("header") ? "Header" : n.hasPrefix("footer") ? "Footer"
-                : n == "footnotes.xml" ? "Footnotes" : n == "endnotes.xml" ? "Endnotes" : nil
+            var label: String?
+            if n.hasPrefix("header") { label = "Header" }
+            else if n.hasPrefix("footer") { label = "Footer" }
+            else if n == "footnotes.xml" { label = "Footnotes" }
+            else if n == "endnotes.xml" { label = "Endnotes" }
             if let label { _ = wordPart(f, label: label, links: &links, skipped: &skipped) }
         }
         out.links = links
@@ -287,7 +290,7 @@ enum Office {
 
     /// Returns the number of pages seen (1 when the file carries no page marks).
     private static func wordPart(_ part: URL, label: String?, links: inout [LinkItem], skipped: inout [String: Int]) -> Int {
-        let rels = rels(for: part)
+        let rels = Office.rels(for: part)
         var found: [LinkItem] = []
         var skip = skipped
         var page = 1, sawMarks = false
@@ -395,7 +398,7 @@ enum Office {
     }
 
     private static func slide(_ part: URL, number: Int, links: inout [LinkItem], skipped: inout [String: Int]) {
-        let rels = rels(for: part)
+        let rels = Office.rels(for: part)
         var found: [LinkItem] = []
         var skip = skipped
         var title = ""
@@ -515,7 +518,7 @@ enum Office {
     }
 
     private static func sheet(_ part: URL, name: String, strings: [String], links: inout [LinkItem], skipped: inout [String: Int]) {
-        let rels = rels(for: part)
+        let rels = Office.rels(for: part)
         // Pass 1: the cells that carry a link.
         var targets: [(cell: String, url: String, display: String)] = []
         let first = SAX()
