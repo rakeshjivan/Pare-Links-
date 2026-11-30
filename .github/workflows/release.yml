@@ -93,14 +93,14 @@ jobs:
           merge-multiple: true
 
       - name: Publish release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: build-${{ github.run_number }}
-          name: Pare Link Checker (build ${{ github.run_number }})
-          files: |
-            out/Pare-Link-Checker-mac.zip
-            out/Pare-Link-Checker-Setup.exe
-            out/Pare-Link-Checker-Setup.exe.blockmap
-            out/latest.yml
-          make_latest: true
-          generate_release_notes: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}" \
+            out/Pare-Link-Checker-mac.zip \
+            out/Pare-Link-Checker-Setup.exe \
+            out/Pare-Link-Checker-Setup.exe.blockmap \
+            out/latest.yml \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Pare Link Checker (build ${{ github.run_number }})" \
+            --generate-notes --latest
