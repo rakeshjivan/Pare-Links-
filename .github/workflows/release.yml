@@ -2,7 +2,8 @@ name: Build Pare Link Checker
 
 on:
   push:
-    branches: [main]    # every change to main builds and publishes a release
+    branches: [main]    # every change to the apps builds and publishes a release
+    paths-ignore: ["web/**", "relay/**", "README.md", ".github/workflows/pages.yml"]
   workflow_dispatch:    # or click "Run workflow" on the Actions tab
 
 permissions:
