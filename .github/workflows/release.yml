@@ -51,11 +51,56 @@ jobs:
           name: Pare-Link-Checker-mac
           path: Pare-Link-Checker-mac.zip
 
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install
+        run: npm ci
+
+      - name: Set version
+        run: npm version 1.${{ github.run_number }}.0 --no-git-tag-version
+
+      - name: Build installer
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx electron-builder --win nsis --x64 --publish never
+
+      - name: Keep build as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pare-Link-Checker-windows
+          path: |
+            windows/dist/Pare-Link-Checker-Setup.exe
+            windows/dist/Pare-Link-Checker-Setup.exe.blockmap
+            windows/dist/latest.yml
+
+  release:
+    needs: [build, windows]   # one release holding both the Mac and the Windows app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: Pare Link Checker (build ${{ github.run_number }})
-          files: Pare-Link-Checker-mac.zip
+          files: |
+            out/Pare-Link-Checker-mac.zip
+            out/Pare-Link-Checker-Setup.exe
+            out/Pare-Link-Checker-Setup.exe.blockmap
+            out/latest.yml
           make_latest: true
           generate_release_notes: true

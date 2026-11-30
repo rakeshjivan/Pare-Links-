@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:">
+<title>Pare Link Checker</title>
+<style id="css">
+/* Layout idea: one working column. Summary tiles first, then problem tables ordered by severity, working links folded away. */
+:root{
+  --bg:#f3f5f8; --surface:#ffffff; --line:#dfe4ec; --ink:#141a26; --muted:#5b6578;
+  --accent:#1f4fd8; --accent-ink:#ffffff; --wash:#e9eefb;
+  --broken:#c42b2b; --problem:#c96a00; --warn:#8f7400; --unverified:#5a56c9; --ok:#1f7f55;
+  --display:"Segoe UI Variable Display","Segoe UI",-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --mono:"Cascadia Mono",Consolas,ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#10141c; --surface:#19202c; --line:#2b3546; --ink:#e9edf5; --muted:#9aa5b8;
+    --accent:#7ea2ff; --accent-ink:#0c1220; --wash:#1d2a47;
+    --broken:#ff7b72; --problem:#f2a04a; --warn:#dcc05a; --unverified:#a9a5ff; --ok:#5fcf9b;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#10141c; --surface:#19202c; --line:#2b3546; --ink:#e9edf5; --muted:#9aa5b8;
+  --accent:#7ea2ff; --accent-ink:#0c1220; --wash:#1d2a47;
+  --broken:#ff7b72; --problem:#f2a04a; --warn:#dcc05a; --unverified:#a9a5ff; --ok:#5fcf9b;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--body)}
+main{max-width:1160px;margin:0 auto;padding:22px 20px 56px;display:flex;flex-direction:column;gap:18px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 20px}
+h1{font:700 26px/1.1 var(--display);margin:0;letter-spacing:-.01em;text-wrap:balance}
+.sub{margin:4px 0 0;color:var(--muted);font-size:13.5px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+button{font:500 14px/1 var(--body);padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,a:focus-visible,summary:focus-visible,.drop:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+button[disabled]{opacity:.5;cursor:default}
+[hidden]{display:none!important}
+
+.note{background:var(--wash);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.note p{margin:0;max-width:70ch}
+.note.bad{border-left-color:var(--broken)}
+
+.drop{background:var(--surface);border:2px dashed var(--line);border-radius:14px;padding:38px 20px;text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center}
+.drop.over{border-color:var(--accent);background:var(--wash)}
+.drop h2{font:600 20px/1.2 var(--display);margin:0}
+.drop p{margin:0;color:var(--muted);max-width:58ch}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.drop label{display:inline-block;font:600 15px/1 var(--body);padding:13px 20px;border-radius:9px;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;font-size:13px;color:var(--muted);margin-top:4px}
+
+.progress{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.bar{height:8px;border-radius:8px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+@media (prefers-reduced-motion: reduce){.bar i{transition:none}}
+.progress span{font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tile{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:10px;padding:12px 14px;text-decoration:none;color:inherit}
+.tile b{display:block;font:700 30px/1.1 var(--display);font-variant-numeric:tabular-nums;color:var(--c)}
+.tile span{font-size:13px;color:var(--muted)}
+
+section.group{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+section.group h2, summary{font:600 18px/1.25 var(--display);margin:0}
+section.group h2 small, summary small{font:400 14px var(--body);color:var(--muted)}
+.hint{color:var(--muted);font-size:13.5px;margin:3px 0 10px;max-width:80ch}
+.none{color:var(--ok);font-weight:600;margin:6px 0 0}
+summary{cursor:pointer}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{font:600 11.5px/1 var(--body);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:2px solid var(--line)}
+td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+.pg{font:700 15px/1.2 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pg small{display:block;font:400 12px/1.35 var(--body);color:var(--muted);white-space:normal;max-width:170px;margin-top:3px}
+.txt{font-weight:600}
+.img{color:var(--muted);font-style:italic}
+.url{font:400 12.5px/1.45 var(--mono);word-break:break-all;min-width:220px}
+.url a{color:var(--accent)}
+.final{color:var(--muted);margin-top:4px}
+.res{font-size:13.5px;min-width:170px}
+.pill{display:inline-block;font:600 11.5px/1 var(--body);letter-spacing:.03em;text-transform:uppercase;padding:4px 8px;border-radius:20px;border:1.5px solid var(--c);color:var(--c);margin-bottom:5px}
+td.th{min-width:236px}
+img.thumb{display:block;width:220px;max-width:100%;border:1px solid var(--line);border-radius:6px}
+.c-broken{--c:var(--broken)} .c-problem{--c:var(--problem)} .c-warn{--c:var(--warn)}
+.c-unverified{--c:var(--unverified)} .c-ok{--c:var(--ok)} .c-none{--c:var(--muted)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:9px;font-size:14px;max-width:calc(100% - 32px)}
+
+@media (max-width:760px){
+  thead{display:none}
+  tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}
+  tr:last-child{border-bottom:0}
+  td{display:block;border:0;padding:4px 0}
+  .pg small{display:inline;margin-left:8px;max-width:none}
+  .url,.res,td.th{min-width:0}
+}
+@media print{
+  body{background:#fff}
+  .actions,.drop,.note,.progress,.toast{display:none!important}
+  section.group{break-inside:auto;border:0;padding:0}
+  tr{break-inside:avoid}
+}
+.update{border-left-color:var(--ok)}
+#report,#results{display:flex;flex-direction:column;gap:18px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Pare Link Checker</h1>
+      <p class="sub" id="sub">Finds every web link in a document and reports the ones that no longer work.</p>
+    </div>
+    <div class="actions" id="actions" hidden>
+      <button id="btnRecheck" type="button" hidden>Re-check problem links</button>
+      <button id="btnReport" type="button" hidden>Save report to share</button>
+      <button id="btnSave" type="button" hidden>Save spreadsheet (CSV)</button>
+      <button id="btnNew" type="button">Choose another file</button>
+    </div>
+  </header>
+
+  <div class="note update" id="update" hidden>
+    <p>A new version is ready. It installs when you close the app.</p>
+    <button class="primary" id="btnUpdate" type="button">Restart now</button>
+  </div>
+
+  <div class="note bad" id="gate" hidden>
+    <p id="gateText"></p>
+    <button class="primary" id="btnRetry" type="button">Check links</button>
+  </div>
+
+  <div class="drop" id="drop">
+    <h2>Choose a file to check its links</h2>
+    <p>PDF, Word (.docx), Excel (.xlsx) or PowerPoint (.pptx). Every web link is opened once from this computer; the file itself never leaves it.</p>
+    <label for="file">Choose file</label>
+    <input type="file" id="file" accept=".pdf,.docx,.docm,.xlsx,.xlsm,.pptx,.pptm,.ppsx">
+    <p>or drop a file anywhere in this window</p>
+  </div>
+
+  <div class="progress" id="progress" hidden>
+    <div class="bar"><i id="barFill"></i></div>
+    <span id="progressText"></span>
+  </div>
+
+  <div id="report">
+    <div class="tiles" id="tiles" hidden></div>
+    <div id="results"></div>
+  </div>
+  <p class="sub" id="version"></p>
+</main>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script src="vendor/pdf.min.js"></script>
+<script src="vendor/jszip.min.js"></script>
+<script src="core.js"></script>
+<script src="office.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+{
+  "name": "pare-link-checker",
+  "productName": "Pare Link Checker",
+  "version": "1.0.0",
+  "description": "Finds the broken web links in PDF, Word, Excel and PowerPoint files.",
+  "author": "Rakesh Jivan",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "au.jivan.parelinkchecker",
+    "productName": "Pare Link Checker",
+    "files": ["main.js", "preload.js", "fetcher.js", "app/**"],
+    "win": { "target": "nsis", "icon": "build/icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "Pare-Link-Checker-Setup.exe" },
+    "publish": [{ "provider": "github", "owner": "rakeshjivan", "repo": "Pare-Links-" }]
+  }
+}

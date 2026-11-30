@@ -403,7 +403,7 @@ enum Office {
         var inShape = false, shapeName = "", shapeLink: String?, shapeText = "", shapeIsTitle = false, inProps = false, gotProps = false
         // current run
         var inRun = false, inRunProps = false, runLink: String?, runText = "", inText = false
-        var paragraph = 0, lastRun: (index: Int, paragraph: Int)?
+        var paragraph = 0, lastRun: (index: Int, paragraph: Int)?, lastRunRaw = ""
         let shapes: Set<String> = ["p:sp", "p:pic", "p:graphicFrame", "p:cxnSp"]
 
         func target(_ a: [String: String]) -> String? {
@@ -468,9 +468,11 @@ enum Office {
                 guard let u = runLink else { lastRun = nil; return }
                 // Words formatted separately but linked to the same place read as one link.
                 if let last = lastRun, last.paragraph == paragraph, found[last.index].url == u.trimmed {
-                    found[last.index].text = String(clean(found[last.index].text + runText).prefix(140))
+                    lastRunRaw += runText
+                    found[last.index].text = String(clean(lastRunRaw).prefix(140))
                 } else if let i = add(u, runText, hint: "Link with no text") {
                     lastRun = (i, paragraph)
+                    lastRunRaw = runText
                 }
             default: break
             }
@@ -551,7 +553,15 @@ enum Office {
                 var shown = value
                 if type == "s", let i = Int(value.trimmed), strings.indices.contains(i) { shown = strings[i] }
                 if wanted.contains(cell) { values[cell] = shown }
-                if let u = fieldURL(formula.replacingOccurrences(of: "(", with: " ")) { formulas.append((cell, u, shown)) }
+                if let u = fieldURL(formula.replacingOccurrences(of: "(", with: " ")) {
+                    // No saved result in the cell: fall back to the name given in the formula.
+                    var text = clean(shown)
+                    if text.isEmpty, let r = formula.range(of: "HYPERLINK\\(\\s*\"[^\"]+\"\\s*,\\s*\"[^\"]*\"", options: [.regularExpression, .caseInsensitive]) {
+                        let parts = formula[r].components(separatedBy: "\"")
+                        if parts.count >= 4 { text = parts[3] }
+                    }
+                    formulas.append((cell, u, text))
+                }
             default: break
             }
         }
