@@ -4,6 +4,7 @@
 import Foundation
 import PDFKit
 import AppKit
+import Vision
 
 enum DocKind: String {
     case pdf = "PDF", word = "Word", excel = "Excel", powerpoint = "PowerPoint"
@@ -40,7 +41,7 @@ struct Extraction {
 }
 
 enum Extractor {
-    static func extract(_ url: URL) throws -> Extraction {
+    static func extract(_ url: URL, progress: ((String) -> Void)? = nil) throws -> Extraction {
         guard let kind = DocKind.of(url) else {
             let ext = url.pathExtension.lowercased()
             if ["doc", "xls", "ppt"].contains(ext) {
@@ -50,7 +51,7 @@ enum Extractor {
         }
         var out: Extraction
         switch kind {
-        case .pdf: out = try pdf(url)
+        case .pdf: out = try pdf(url, progress: progress)
         case .word: out = try office(url, kind: kind, parse: Office.word)
         case .excel: out = try office(url, kind: kind, parse: Office.excel)
         case .powerpoint: out = try office(url, kind: kind, parse: Office.powerpoint)
@@ -121,48 +122,134 @@ enum Extractor {
         return String(clean(s.attributedSubstring(from: best).string).prefix(80))
     }
 
-    static func pdf(_ url: URL) throws -> Extraction {
+    static func pdf(_ url: URL, progress: ((String) -> Void)? = nil) throws -> Extraction {
         guard let doc = PDFDocument(url: url) else { throw PGError("That PDF couldn't be opened.") }
         if doc.isLocked { throw PGError("That PDF is password protected. Remove the password, then drop it in again.") }
         var out = Extraction(kind: .pdf, pdf: doc)
         out.summary = doc.pageCount == 1 ? "1 page" : "\(doc.pageCount) pages"
         for p in 0..<doc.pageCount {
-            guard let page = doc.page(at: p) else { continue }
-            var byURL: [String: [CGRect]] = [:]
-            var order: [String] = []
-            for a in page.annotations {
-                guard (a.type ?? "") == "Link" else { continue }
-                guard let target = a.url ?? (a.action as? PDFActionURL)?.url else { continue }
-                guard let web = webURL(target.absoluteString, skipped: &out.skipped) else { continue }
-                if byURL[web] == nil { order.append(web) }
-                byURL[web, default: []].append(a.bounds.standardized)
+            progress?("Reading page \(p + 1) of \(doc.pageCount) and scanning it for QR codes…")
+            autoreleasepool {
+                if let page = doc.page(at: p) { pdfPage(page, index: p, into: &out) }
             }
-            if order.isEmpty { continue }
-            let box = page.bounds(for: .mediaBox)
-            let title = pageTitle(page)
-            var pageLinks: [LinkItem] = []
-            for web in order {
-                // The second pass joins an icon to its caption when both go to the same address.
-                for rect in mergeRects(mergeRects(byURL[web] ?? [], tol: 3), tol: 25) {
-                    let text = String(clean(page.selection(for: rect.insetBy(dx: -1, dy: -1))?.string ?? "").prefix(140))
-                    pageLinks.append(LinkItem(id: 0, place: "Page \(p + 1)", context: title, text: text,
-                                              hint: "Image or button with no text, \(whereOnPage(rect, in: box)) of the page",
-                                              url: web, pageIndex: p, rect: rect))
-                }
-            }
-            // An icon often sits near a text link to the same address: borrow that text.
-            var named: [String: String] = [:]
-            for l in pageLinks where !l.text.isEmpty && named[l.url] == nil { named[l.url] = l.text }
-            for i in pageLinks.indices where pageLinks[i].text.isEmpty {
-                if let n = named[pageLinks[i].url] { pageLinks[i].hint = "Image or button beside \u{201C}\(n)\u{201D}" }
-            }
-            pageLinks.sort { a, b in
-                let ra = a.rect ?? .zero, rb = b.rect ?? .zero
-                return abs(ra.maxY - rb.maxY) > 4 ? ra.maxY > rb.maxY : ra.minX < rb.minX
-            }
-            out.links += pageLinks
         }
         return out
+    }
+
+    private static func pdfPage(_ page: PDFPage, index p: Int, into out: inout Extraction) {
+        var byURL: [String: [CGRect]] = [:]
+        var order: [String] = []
+        for a in page.annotations {
+            guard (a.type ?? "") == "Link" else { continue }
+            guard let target = a.url ?? (a.action as? PDFActionURL)?.url else { continue }
+            guard let web = webURL(target.absoluteString, skipped: &out.skipped) else { continue }
+            if byURL[web] == nil { order.append(web) }
+            byURL[web, default: []].append(a.bounds.standardized)
+        }
+        let codes = qrCodes(on: page)
+        if order.isEmpty && codes.isEmpty { return }
+        let box = page.bounds(for: .mediaBox)
+        let title = pageTitle(page)
+        var pageLinks: [LinkItem] = []
+        for web in order {
+            // The second pass joins an icon to its caption when both go to the same address.
+            for rect in mergeRects(mergeRects(byURL[web] ?? [], tol: 3), tol: 25) {
+                let text = String(clean(page.selection(for: rect.insetBy(dx: -1, dy: -1))?.string ?? "").prefix(140))
+                pageLinks.append(LinkItem(id: 0, place: "Page \(p + 1)", context: title, text: text,
+                                          hint: "Image or button with no text, \(whereOnPage(rect, in: box)) of the page",
+                                          url: web, pageIndex: p, rect: rect))
+            }
+        }
+        // An icon often sits near a text link to the same address: borrow that text.
+        var named: [String: String] = [:]
+        for l in pageLinks where !l.text.isEmpty && named[l.url] == nil { named[l.url] = l.text }
+        for i in pageLinks.indices where pageLinks[i].text.isEmpty {
+            if let n = named[pageLinks[i].url] { pageLinks[i].hint = "Image or button beside \u{201C}\(n)\u{201D}" }
+        }
+        pageLinks.sort { a, b in
+            let ra = a.rect ?? .zero, rb = b.rect ?? .zero
+            return abs(ra.maxY - rb.maxY) > 4 ? ra.maxY > rb.maxY : ra.minX < rb.minX
+        }
+
+        // QR codes drawn on the page: the address inside each one is checked like any other link.
+        var qrLinks: [LinkItem] = []
+        for code in codes {
+            guard let web = qrWebAddress(code.payload) else { out.skipped["qr", default: 0] += 1; continue }
+            let spot = whereOnPage(code.rect, in: box)
+            let under = pageLinks.indices.filter { (pageLinks[$0].rect ?? .zero).intersects(code.rect) }
+            if let twin = under.first(where: { sameAddress(pageLinks[$0].url, web) }) {
+                // Already listed as a clickable link: just say it is a QR code.
+                if pageLinks[twin].text.isEmpty { pageLinks[twin].hint = "QR code (also clickable), \(spot) of the page" }
+                continue
+            }
+            var hint = "QR code, \(spot) of the page"
+            if let other = under.first {
+                hint += ". Its clickable link goes to a different address: \(pageLinks[other].url.prefix(90))"
+            }
+            qrLinks.append(LinkItem(id: 0, place: "Page \(p + 1)", context: title, text: "", hint: hint,
+                                    url: web, pageIndex: p, rect: code.rect))
+        }
+        out.links += pageLinks + qrLinks
+    }
+
+    // MARK: QR codes
+
+    struct QRHit {
+        let payload: String
+        let rect: CGRect      // in page space
+    }
+
+    /// Draws the page and asks macOS to find the QR codes on it.
+    static func qrCodes(on page: PDFPage) -> [QRHit] {
+        let box = page.bounds(for: .mediaBox)
+        guard box.width > 1, box.height > 1 else { return [] }
+        let k = min(4, 2000 / box.width)
+        let w = Int((box.width * k).rounded()), h = Int((box.height * k).rounded())
+        guard w > 0, h > 0,
+              let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return [] }
+        ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        ctx.scaleBy(x: k, y: k)
+        page.draw(with: .mediaBox, to: ctx)
+        guard let image = ctx.makeImage() else { return [] }
+        let request = VNDetectBarcodesRequest()
+        request.symbologies = [.qr]
+        do { try VNImageRequestHandler(cgImage: image, options: [:]).perform([request]) } catch { return [] }
+        var hits: [QRHit] = []
+        for o in request.results ?? [] {
+            guard let payload = o.payloadStringValue, !payload.isEmpty else { continue }
+            let b = o.boundingBox      // 0...1, measured from the bottom left, like the page itself
+            hits.append(QRHit(payload: payload,
+                              rect: CGRect(x: box.minX + b.minX * box.width, y: box.minY + b.minY * box.height,
+                                           width: b.width * box.width, height: b.height * box.height)))
+        }
+        return hits
+    }
+
+    /// "www.example.com/x" in a QR code opens as a web page on a phone, so it counts as one.
+    static func qrWebAddress(_ payload: String) -> String? {
+        let s = payload.trimmed
+        if s.range(of: "^https?://", options: [.regularExpression, .caseInsensitive]) != nil {
+            guard let r = s.range(of: "://") else { return s }
+            return s[..<r.lowerBound].lowercased() + String(s[r.lowerBound...])
+        }
+        if s.range(of: "^(www\\.)?[a-z0-9-]+(\\.[a-z0-9-]+)*\\.[a-z]{2,}(/\\S*)?$", options: [.regularExpression, .caseInsensitive]) != nil {
+            return "https://" + s
+        }
+        return nil
+    }
+
+    static func sameAddress(_ a: String, _ b: String) -> Bool {
+        func plain(_ u: String) -> String {
+            var t = u.lowercased()
+            t = t.replacingOccurrences(of: "^https?://", with: "", options: .regularExpression)
+            t = t.replacingOccurrences(of: "^www\\.", with: "", options: .regularExpression)
+            t = t.replacingOccurrences(of: "/+$", with: "", options: .regularExpression)
+            return t
+        }
+        return plain(a) == plain(b)
     }
 
     /// A picture of the area around a link, with the link outlined in red.

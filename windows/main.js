@@ -45,6 +45,8 @@ ipcMain.handle("open-external", (_event, address) => {
   if (typeof address === "string" && /^https?:\/\//i.test(address)) return shell.openExternal(address);
 });
 ipcMain.handle("version", () => app.getVersion());
+// The QR reader's WebAssembly file, handed to the window as bytes.
+ipcMain.handle("wasm", () => fs.promises.readFile(path.join(__dirname, "app", "vendor", "zxing_reader.wasm")));
 
 // Updates: downloaded quietly from the GitHub releases, installed when the app closes.
 let updater = null;

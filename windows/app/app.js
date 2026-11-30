@@ -177,7 +177,9 @@
     var foot = [];
     if (S.note) foot.push(S.note);
     var sk = Object.keys(S.skipped);
-    if (sk.length) foot.push("Not checked: " + sk.map(function (k) { return S.skipped[k] + " " + ({ mailto: "email", tel: "phone" }[k] || k); }).join(", ") + " links, which are not web pages. Links between pages of the same document are ignored.");
+    var other = sk.filter(function (k) { return k !== "qr"; });
+    if (other.length) foot.push("Not checked: " + other.map(function (k) { return S.skipped[k] + " " + ({ mailto: "email", tel: "phone" }[k] || k); }).join(", ") + " links, which are not web pages. Links between pages of the same document are ignored.");
+    if (S.skipped.qr) foot.push(S.skipped.qr + " QR code" + (S.skipped.qr === 1 ? "" : "s") + " found that " + (S.skipped.qr === 1 ? "does" : "do") + " not hold a web address, so there was nothing to check.");
     foot.forEach(function (f) { out.appendChild(el("p", "sub", f)); });
   }
   function setButtons() {
@@ -207,6 +209,7 @@
       if (k.kind === "pdf") {
         S.pdf = await window.pdfjsLib.getDocument({ data: data, verbosity: 0, isEvalSupported: false }).promise;
         found = await C.extractLinks(S.pdf, function (p, n) { setProgress(p, n, "Reading page " + p + " of " + n); });
+        await window.LinkQR.scanPdf(S.pdf, found.links, found.skipped, function (p, n) { setProgress(p, n, "Scanning page " + p + " of " + n + " for QR codes"); });
       } else found = await O.extractOffice(k.kind, data);
       S.links = found.links; S.skipped = found.skipped; S.summary = found.summary || ""; S.note = found.note || "";
     } catch (e) {

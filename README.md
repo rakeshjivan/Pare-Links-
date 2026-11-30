@@ -10,10 +10,14 @@ Find the broken web links in a document, and exactly where each one sits.
 
 | File | Location | Picture of the spot |
 |---|---|---|
-| PDF | Page number, page title and link text | Yes, with the link outlined in red |
+| PDF | Page number, page title and link text (QR codes included) | Yes, with the link outlined in red |
 | PowerPoint | Slide number, slide title and link text | No |
 | Excel | Sheet and cell, such as `Prices!B14` | No |
 | Word | Approximate page and nearest heading | No |
+
+## QR codes
+
+In PDFs, Pare Link Checker also scans every page for QR codes and checks the web address inside each one. A QR code is listed with its page and a picture of where it sits. If a QR code scans to one address while its clickable link goes to another, both are shown. QR codes that hold something other than a web address (plain text, contact details) are counted but not checked.
 
 Word files don't store page numbers. Pare Link Checker uses the page breaks Word saved the last time it laid the document out, so treat Word page numbers as approximate.
 

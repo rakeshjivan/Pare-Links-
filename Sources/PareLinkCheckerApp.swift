@@ -63,6 +63,7 @@ final class Session: ObservableObject {
     @Published var total = 0
     @Published var notice: String?
     @Published var filter: Category?
+    @Published var readingNote = "Reading the file…"
 
     private var run = 0
     private var queue: [String] = []
@@ -77,6 +78,22 @@ final class Session: ObservableObject {
         return out
     }
     var problemURLs: [String] { uniqueURLs.filter { (results[$0]?.cat ?? .problem) != .ok } }
+
+    /// Says what was found but not checked: email and phone links, and QR codes that hold no web address.
+    var skippedNote: String? {
+        guard let skipped = doc?.skipped, !skipped.isEmpty else { return nil }
+        let names = ["mailto": "email", "tel": "phone"]
+        var parts: [String] = []
+        let others = skipped.filter { $0.key != "qr" }.sorted { $0.key < $1.key }.map { entry -> String in
+            let name = names[entry.key] ?? entry.key
+            return "\(entry.value) \(name)"
+        }
+        if !others.isEmpty { parts.append("Not checked: " + others.joined(separator: ", ") + " links, which are not web pages.") }
+        if let q = skipped["qr"], q > 0 {
+            parts.append(q == 1 ? "1 QR code was found that does not hold a web address." : "\(q) QR codes were found that do not hold a web address.")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
 
     func count(_ c: Category) -> Int { links.reduce(0) { $0 + (results[$1.url]?.cat == c ? 1 : 0) } }
 
@@ -99,10 +116,17 @@ final class Session: ObservableObject {
         let token = run
         fileURL = url; doc = nil; results = [:]; thumbs = [:]; notice = nil; filter = nil
         done = 0; total = 0
+        readingNote = "Reading the file…"
         phase = .reading
         Task {
             do {
-                let found = try await Task.detached(priority: .userInitiated) { try Extractor.extract(url) }.value
+                let found = try await Task.detached(priority: .userInitiated) {
+                    try Extractor.extract(url) { note in
+                        Task { @MainActor in
+                            if Session.shared.phase == .reading { Session.shared.readingNote = note }
+                        }
+                    }
+                }.value
                 guard token == self.run else { return }
                 self.doc = found
                 if found.links.isEmpty {
@@ -350,7 +374,7 @@ struct ResultsView: View {
 
     private var progressLabel: String {
         switch s.phase {
-        case .reading: return "Reading the file…"
+        case .reading: return s.readingNote
         case .checking: return "Checked \(s.done) of \(s.total) addresses"
         case .drawing: return "Drawing where each problem link sits…"
         default: return ""
@@ -381,6 +405,7 @@ struct ResultsView: View {
                 }
                 if let f = s.filter { Text(f.explanation).font(.callout).foregroundStyle(.secondary) }
                 if let note = s.doc?.note { Text(note).font(.caption).foregroundStyle(.secondary) }
+                if let skipped = s.skippedNote { Text(skipped).font(.caption).foregroundStyle(.secondary) }
                 if s.shown.isEmpty {
                     Text(s.busy ? "None so far." : "None.").foregroundStyle(.green).fontWeight(.semibold).padding(.top, 6)
                     Spacer()

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:">
 <title>Pare Link Checker</title>
 <style id="css">
 /* Layout idea: one working column. Summary tiles first, then problem tables ordered by severity, working links folded away. */
@@ -159,8 +159,10 @@ img.thumb{display:block;width:220px;max-width:100%;border:1px solid var(--line);
 
 <script src="vendor/pdf.min.js"></script>
 <script src="vendor/jszip.min.js"></script>
+<script src="vendor/zxing-reader.js"></script>
 <script src="core.js"></script>
 <script src="office.js"></script>
+<script src="qr.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
