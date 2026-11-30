@@ -1,4 +1,4 @@
-// Pare Links — drop in a PDF, Word, Excel or PowerPoint file and see which of its web links are broken,
+// Pare Link Checker — drop in a PDF, Word, Excel or PowerPoint file and see which of its web links are broken,
 // with the page, slide or cell each one sits on.
 
 import SwiftUI
@@ -7,11 +7,11 @@ import PDFKit
 import UniformTypeIdentifiers
 
 @main
-struct PareLinksApp: App {
+struct PareLinkCheckerApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     var body: some Scene {
-        WindowGroup("Pare Links") {
+        WindowGroup("Pare Link Checker") {
             MainView()
                 .frame(minWidth: 980, minHeight: 640)
                 .task { await Updater.shared.checkNow() }
@@ -279,7 +279,7 @@ struct MainView: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Image(systemName: "link").font(.title2).foregroundStyle(Color.accentColor)
-                Text("Pare Links").font(.title2.weight(.semibold))
+                Text("Pare Link Checker").font(.title2.weight(.semibold))
                 Spacer()
                 if s.doc != nil {
                     Button { s.choose() } label: { Label("Open…", systemImage: "doc") }

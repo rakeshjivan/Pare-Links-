@@ -46,7 +46,7 @@ enum Extractor {
             if ["doc", "xls", "ppt"].contains(ext) {
                 throw PGError("Old .\(ext) files can't be read. Open it and save it as .\(ext)x, then drop that in.")
             }
-            throw PGError("Pare Links reads PDF, Word (.docx), Excel (.xlsx) and PowerPoint (.pptx) files.")
+            throw PGError("Pare Link Checker reads PDF, Word (.docx), Excel (.xlsx) and PowerPoint (.pptx) files.")
         }
         var out: Extraction
         switch kind {
@@ -195,7 +195,7 @@ enum Extractor {
 
     private static func office(_ url: URL, kind: DocKind, parse: (URL, inout Extraction) throws -> Void) throws -> Extraction {
         let fm = FileManager.default
-        let work = fm.temporaryDirectory.appendingPathComponent("PareLinks-\(UUID().uuidString)")
+        let work = fm.temporaryDirectory.appendingPathComponent("PareLinkChecker-\(UUID().uuidString)")
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: work) }
         guard Tools.runQuick("/usr/bin/ditto", ["-x", "-k", url.path, work.path]) == 0 else {

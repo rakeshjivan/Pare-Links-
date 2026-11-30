@@ -1,11 +1,11 @@
 #!/bin/bash
-# Builds Pare Links.app and copies it into /Applications.
+# Builds Pare Link Checker.app and copies it into /Applications.
 # Run from Terminal:  bash build.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP="Pare Links.app"
-EXE="PareLinks"
+APP="Pare Link Checker.app"
+EXE="PareLinkChecker"
 ARCH="$(uname -m)"
 MIN="14.0"
 
@@ -21,13 +21,13 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" build
 
 FLAGS=(-O -parse-as-library -swift-version 5)
 if [ "${UNIVERSAL:-0}" = "1" ]; then
-  echo "Building Pare Links (Apple Silicon + Intel)…"
+  echo "Building Pare Link Checker (Apple Silicon + Intel)…"
   for A in arm64 x86_64; do
     xcrun swiftc "${FLAGS[@]}" -target "${A}-apple-macos${MIN}" Sources/*.swift -o "build/$EXE-$A"
   done
   lipo -create "build/$EXE-arm64" "build/$EXE-x86_64" -output "$APP/Contents/MacOS/$EXE"
 else
-  echo "Building Pare Links for ${ARCH}…"
+  echo "Building Pare Link Checker for ${ARCH}…"
   xcrun swiftc "${FLAGS[@]}" -target "${ARCH}-apple-macos${MIN}" Sources/*.swift -o "$APP/Contents/MacOS/$EXE"
 fi
 
@@ -51,9 +51,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Pare Links</string>
-  <key>CFBundleDisplayName</key><string>Pare Links</string>
-  <key>CFBundleIdentifier</key><string>au.jivan.parelinks</string>
+  <key>CFBundleName</key><string>Pare Link Checker</string>
+  <key>CFBundleDisplayName</key><string>Pare Link Checker</string>
+  <key>CFBundleIdentifier</key><string>au.jivan.parelinkchecker</string>
   <key>CFBundleExecutable</key><string>$EXE</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>1.$BUILD</string>
@@ -82,7 +82,7 @@ codesign -dr - "$APP" 2>&1 | tail -1
 if [ -n "${CI:-}" ]; then echo "Built $APP"; exit 0; fi
 
 if ditto "$APP" "/Applications/$APP" 2>/dev/null; then
-  echo "Installed to /Applications/Pare Links.app"
+  echo "Installed to /Applications/Pare Link Checker.app"
   open "/Applications/$APP"
 else
   echo "Built $(pwd)/$APP (couldn't copy to /Applications — drag it there yourself)."

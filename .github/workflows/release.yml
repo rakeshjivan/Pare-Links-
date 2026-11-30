@@ -1,4 +1,4 @@
-name: Build Pare Links
+name: Build Pare Link Checker
 
 on:
   push:
@@ -43,19 +43,19 @@ jobs:
         run: UNIVERSAL=1 BUILD_NUMBER=${{ github.run_number }} bash build.sh
 
       - name: Zip
-        run: ditto -c -k --keepParent "Pare Links.app" Pare-Links-mac.zip
+        run: ditto -c -k --keepParent "Pare Link Checker.app" Pare-Link-Checker-mac.zip
 
       - name: Keep build as artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Pare-Links-mac
-          path: Pare-Links-mac.zip
+          name: Pare-Link-Checker-mac
+          path: Pare-Link-Checker-mac.zip
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Pare Links (build ${{ github.run_number }})
-          files: Pare-Links-mac.zip
+          name: Pare Link Checker (build ${{ github.run_number }})
+          files: Pare-Link-Checker-mac.zip
           make_latest: true
           generate_release_notes: true

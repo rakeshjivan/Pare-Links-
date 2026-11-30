@@ -1,9 +1,9 @@
-# Pare Links
+# Pare Link Checker
 
 Find the broken web links in a document, and exactly where each one sits.
 
 1. Drop in a **PDF, Word (.docx), Excel (.xlsx) or PowerPoint (.pptx)** file, or click **Choose File…**.
-2. Pare Links finds every web link and opens each address once from your Mac.
+2. Pare Link Checker finds every web link and opens each address once from your Mac.
 3. The broken ones are listed first, each with its location, the link text and the address.
 
 ## Where each link is reported
@@ -15,7 +15,7 @@ Find the broken web links in a document, and exactly where each one sits.
 | Excel | Sheet and cell, such as `Prices!B14` | No |
 | Word | Approximate page and nearest heading | No |
 
-Word files don't store page numbers. Pare Links uses the page breaks Word saved the last time it laid the document out, so treat Word page numbers as approximate.
+Word files don't store page numbers. Pare Link Checker uses the page breaks Word saved the last time it laid the document out, so treat Word page numbers as approximate.
 
 ## What the results mean
 
@@ -33,8 +33,8 @@ Email and phone links, and links between pages of the same document, are not che
 
 ## Privacy
 
-The file is read on your Mac and is never uploaded. The only network traffic is Pare Links visiting the links themselves.
+The file is read on your Mac and is never uploaded. The only network traffic is Pare Link Checker visiting the links themselves.
 
 ## Install
 
-Download `Pare-Links-mac.zip` from the latest release, unzip it, and drag **Pare Links** into Applications. The first time you open it, right-click it and choose **Open**. It updates itself.
+Download `Pare-Link-Checker-mac.zip` from the latest release, unzip it, and drag **Pare Link Checker** into Applications. The first time you open it, right-click it and choose **Open**. It updates itself.

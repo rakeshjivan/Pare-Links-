@@ -1,4 +1,4 @@
-// Updater — checks GitHub for a newer Pare Links when the app opens, downloads it
+// Updater — checks GitHub for a newer Pare Link Checker when the app opens, downloads it
 // in the background, and swaps it in when you quit (or straight away via "Restart Now").
 
 import SwiftUI
@@ -60,7 +60,7 @@ final class Updater: ObservableObject {
         // Fallback: GitHub's API.
         var api = URLRequest(url: latestAPI)
         api.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        api.setValue("PareLinks", forHTTPHeaderField: "User-Agent")
+        api.setValue("PareLinkChecker", forHTTPHeaderField: "User-Agent")
         api.timeoutInterval = 20
         guard let (data, resp) = try? await URLSession.shared.data(for: api),
               (resp as? HTTPURLResponse)?.statusCode == 200,
@@ -75,13 +75,13 @@ final class Updater: ObservableObject {
         // (Unlike GitHub's API, this isn't limited to 60 checks an hour.)
         guard let latest = await Self.latestBuild() else { return .failed }
         guard latest > currentBuild else { return .upToDate }
-        let assetURL = "https://github.com/rakeshjivan/pare-links-/releases/download/build-\(latest)/Pare-Links-mac.zip"
+        let assetURL = "https://github.com/rakeshjivan/pare-links-/releases/download/build-\(latest)/Pare-Link-Checker-mac.zip"
 
         downloading = true
         statusText = "Downloading build \(latest)…"
         defer { downloading = false }
         let fm = FileManager.default
-        let work = fm.temporaryDirectory.appendingPathComponent("PareLinksUpdate-\(latest)")
+        let work = fm.temporaryDirectory.appendingPathComponent("PareLinkCheckerUpdate-\(latest)")
         do {
             try? fm.removeItem(at: work)
             try fm.createDirectory(at: work, withIntermediateDirectories: true)
