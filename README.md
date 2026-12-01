@@ -47,7 +47,14 @@ The file is read on your computer and is never uploaded. The only network traffi
 
 Both versions update themselves.
 
+## Browser version
+
+There is also a version that runs in a web browser: https://rakeshjivan.github.io/Pare-Links-/
+
+A web page isn't allowed to open other sites itself, so the browser version sends each link address to a small relay (a Cloudflare Worker, `relay/worker.js`), which opens it and reports back. The file you check is still read in your browser and never uploaded: only the link addresses go to the relay. Some sites refuse requests from the relay, so the browser version shows more "Could not verify" results than the Mac and Windows apps.
+
 ## How it is built
 
 - `Sources/` is the Mac app (Swift). `windows/` is the Windows app (Electron), which shares its checking rules with the Mac app.
-- Every push to `main` builds both on GitHub and publishes them together as a release.
+- Every change to the apps on `main` builds both on GitHub and publishes them together as a release.
+- `web/` turns the Windows app's window into the browser version, which GitHub Pages publishes. `relay/worker.js` is the relay; it is deployed by pasting it into the Cloudflare dashboard.
